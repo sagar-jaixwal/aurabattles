@@ -25,17 +25,12 @@ export function loginHref(nextPath: string): string {
 
 /**
  * Absolute URL for Supabase email confirmation / magic-link redirects.
- * Prefers NEXT_PUBLIC_SITE_URL so production always lands on Vercel.
+ * Uses the current browser origin so local stays local and production stays Vercel.
  */
 export function authCallbackUrl(nextPath: string = routes.home): string {
   const next = sanitizeRedirectPath(nextPath, routes.home);
   const origin =
-    appConfig.siteUrl ??
-    (typeof window !== "undefined" ? window.location.origin : undefined);
-
-  if (!origin) {
-    return `${routes.authCallback}?next=${encodeURIComponent(next)}`;
-  }
+    typeof window !== "undefined" ? window.location.origin : appConfig.siteUrl;
 
   const url = new URL(routes.authCallback, origin);
   url.searchParams.set("next", next);

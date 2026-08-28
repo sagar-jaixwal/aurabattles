@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
+import { JsonLd, websiteJsonLd } from "@/components/seo/JsonLd";
 import { MobileShell } from "@/components/layout/MobileShell";
-import { appConfig } from "@/config/app";
+import { siteMetadata } from "@/lib/seo/metadata";
 
 import "./globals.css";
 
@@ -16,13 +17,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: appConfig.name,
-    template: `%s · ${appConfig.name}`,
-  },
-  description: "Mobile-first 1v1 live video matches",
-};
+export const metadata: Metadata = siteMetadata;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -34,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         className="min-h-dvh bg-background text-foreground"
         suppressHydrationWarning
       >
+        <JsonLd data={websiteJsonLd()} />
         <MobileShell>{children}</MobileShell>
       </body>
     </html>
