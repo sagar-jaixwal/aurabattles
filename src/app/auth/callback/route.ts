@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const type = requestUrl.searchParams.get("type");
   const next = sanitizeRedirectPath(
     requestUrl.searchParams.get("next"),
-    routes.lobby,
+    routes.home,
   );
   const origin = requestUrl.origin;
 

@@ -6,21 +6,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { routes } from "@/config/routes";
 import { createClient } from "@/lib/supabase/client";
-import { sanitizeRedirectPath } from "@/lib/utils/auth-redirect";
-
-function authCallbackUrl(nextPath: string): string {
-  if (typeof window === "undefined") {
-    return routes.authCallback;
-  }
-  const url = new URL(routes.authCallback, window.location.origin);
-  url.searchParams.set("next", nextPath);
-  return url.toString();
-}
+import {
+  authCallbackUrl,
+  sanitizeRedirectPath,
+} from "@/lib/utils/auth-redirect";
 
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = sanitizeRedirectPath(searchParams.get("next"), routes.lobby);
+  const nextPath = sanitizeRedirectPath(searchParams.get("next"), routes.home);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
