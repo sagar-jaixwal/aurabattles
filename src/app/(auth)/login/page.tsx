@@ -11,7 +11,7 @@ import { sanitizeRedirectPath } from "@/lib/utils/auth-redirect";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = sanitizeRedirectPath(searchParams.get("next"), routes.lobby);
+  const nextPath = sanitizeRedirectPath(searchParams.get("next"), routes.home);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

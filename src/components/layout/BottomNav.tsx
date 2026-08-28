@@ -18,7 +18,7 @@ const navItems = [
     match: (path: string) => path === routes.matches || /^\/match\/.+/.test(path),
   },
   {
-    href: routes.results("demo"),
+    href: routes.resultsHome,
     label: "Results",
     match: (path: string) => path.startsWith("/results"),
   },

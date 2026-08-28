@@ -93,6 +93,12 @@ export function MatchResult({ result, playerNames }: MatchResultProps) {
           Play again
         </Link>
         <Link
+          href={routes.resultsHome}
+          className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-medium transition-colors hover:bg-accent-soft/40"
+        >
+          All battles
+        </Link>
+        <Link
           href={routes.home}
           className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-medium transition-colors hover:bg-accent-soft/40"
         >

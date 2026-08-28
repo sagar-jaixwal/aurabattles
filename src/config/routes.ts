@@ -7,5 +7,6 @@ export const routes = {
   lobby: "/lobby",
   matches: "/match",
   match: (roomId: string) => `/match/${roomId}` as const,
+  resultsHome: "/results",
   results: (roomId: string) => `/results/${roomId}` as const,
 } as const;

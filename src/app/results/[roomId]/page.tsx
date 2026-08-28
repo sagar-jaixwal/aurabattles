@@ -1,6 +1,3 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-
 import { MatchResult } from "@/components/match/MatchResult";
 import { routes } from "@/config/routes";
 import {
@@ -12,6 +9,9 @@ import {
   toMatchResultPayload,
   type FinalizeMatchRpcRow,
 } from "@/types/match";
+import { buildMatchPlayerNames } from "@/types/match-players";
+import Link from "next/link";
+import type { Metadata } from "next";
 
 type ResultsPageProps = {
   params: Promise<{ roomId: string }>;
@@ -68,10 +68,27 @@ export default async function ResultsPage({ params }: ResultsPageProps) {
   const { data: liveRoom } = await supabase
     .from("rooms")
     .select(
-      "id, room_code, status, winner_outcome, winner_player_id, started_at, ends_at, finished_at",
+      "id, room_code, status, winner_outcome, winner_player_id, started_at, ends_at, finished_at, peak_viewer_count",
     )
     .eq("id", room.id)
     .maybeSingle();
+
+  const { data: playerRows } = await supabase
+    .from("room_players")
+    .select("player_slot, profiles(display_name)")
+    .eq("room_id", room.id);
+
+  const playerNames = buildMatchPlayerNames(
+    (playerRows ?? []).map((row) => ({
+      player_slot: row.player_slot,
+      display_name:
+        row.profiles &&
+        typeof row.profiles === "object" &&
+        "display_name" in row.profiles
+          ? (row.profiles.display_name as string | null)
+          : null,
+    })),
+  );
 
   let result = null;
 
@@ -126,5 +143,17 @@ export default async function ResultsPage({ params }: ResultsPageProps) {
     );
   }
 
-  return <MatchResult result={result} />;
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      {liveRoom?.peak_viewer_count != null ? (
+        <p className="text-sm text-muted">
+          Peak viewers:{" "}
+          <span className="font-semibold text-foreground">
+            {liveRoom.peak_viewer_count}
+          </span>
+        </p>
+      ) : null}
+      <MatchResult result={result} playerNames={playerNames} />
+    </div>
+  );
 }

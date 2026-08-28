@@ -16,14 +16,14 @@ export function HomeActions() {
         href={routes.matches}
         className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-semibold transition-colors hover:bg-accent-soft/40"
       >
-        Watch live matches
+        Watch &amp; vote
       </Link>
       {canUseLobby ? (
         <Link
           href={routes.lobby}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
-          Play — go to lobby
+          Battle — find opponent
         </Link>
       ) : (
         <span

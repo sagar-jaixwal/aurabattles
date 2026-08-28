@@ -10,7 +10,8 @@ import { useMatchmaking } from "@/hooks/useMatchmaking";
 export function LobbyScreen() {
   const { status: cameraStatus } = useCameraPermission(false);
   const canJoinLobby = cameraStatus === "granted";
-  const { status, roomCode, error, join, leave } = useMatchmaking(canJoinLobby);
+  // Opt-in only — never auto-join just because someone opened /lobby.
+  const { status, roomCode, error, join, leave } = useMatchmaking(false);
 
   return (
     <section className="flex flex-1 flex-col gap-6">
@@ -19,8 +20,9 @@ export function LobbyScreen() {
           Lobby
         </h1>
         <p className="max-w-md text-sm text-muted md:text-base">
-          Join the queue to get paired with another online player. A match
-          starts only when two real players are connected to the same room.
+          Tap <span className="font-medium text-foreground">Find a battle</span>{" "}
+          only if you want to fight. Anyone else can open Match, watch live
+          rooms, and vote — without joining the player queue.
         </p>
       </div>
 
@@ -32,18 +34,26 @@ export function LobbyScreen() {
         {!canJoinLobby ? (
           <>
             <p className="text-sm font-medium text-foreground">
-              Camera required
+              Camera required to battle
             </p>
             <p className="max-w-sm text-xs text-muted">
-              Allow camera and microphone above before the lobby can start a
-              match for you.
+              Allow camera and microphone before you can enter the player
+              queue. Spectators do not need this — use Match to watch and vote.
             </p>
-            <Link
-              href={routes.home}
-              className="text-sm font-medium text-accent underline-offset-4 hover:underline"
-            >
-              Back to home to allow camera
-            </Link>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Link
+                href={routes.matches}
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-semibold"
+              >
+                Watch live matches
+              </Link>
+              <Link
+                href={routes.home}
+                className="text-sm font-medium text-accent underline-offset-4 hover:underline"
+              >
+                Back to home
+              </Link>
+            </div>
           </>
         ) : null}
 
@@ -59,8 +69,8 @@ export function LobbyScreen() {
               <div className="h-full w-2/3 animate-pulse rounded-full bg-accent/70" />
             </div>
             <p className="text-xs text-muted">
-              Waiting for another player in the lobby. Both of you will enter
-              the same room once matched.
+              You are in the battle queue. Leave this page or cancel to stop
+              searching.
             </p>
             <button
               type="button"
@@ -69,7 +79,7 @@ export function LobbyScreen() {
               }}
               className="mt-2 text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
-              Cancel
+              Cancel search
             </button>
           </>
         ) : null}
@@ -92,8 +102,7 @@ export function LobbyScreen() {
               Sign in required
             </p>
             <p className="max-w-sm text-xs text-muted">
-              Both players must create an account / sign in before matchmaking
-              can pair you.
+              Sign in before joining the battle queue.
             </p>
             <Link
               href={routes.login}
@@ -107,7 +116,11 @@ export function LobbyScreen() {
         {canJoinLobby && (status === "idle" || status === "error") ? (
           <>
             <p className="text-sm font-medium text-foreground">
-              {status === "error" ? "Something went wrong" : "Ready to queue"}
+              {status === "error" ? "Something went wrong" : "Ready to battle?"}
+            </p>
+            <p className="max-w-sm text-xs text-muted">
+              Only players who tap the button below will be paired. Opening the
+              site or logging in does not put you in a match.
             </p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <button
@@ -117,8 +130,14 @@ export function LobbyScreen() {
               }}
               className="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white"
             >
-              Join queue
+              Find a battle
             </button>
+            <Link
+              href={routes.matches}
+              className="text-sm font-medium text-accent underline-offset-4 hover:underline"
+            >
+              Or watch &amp; vote instead
+            </Link>
           </>
         ) : null}
 

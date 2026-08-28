@@ -71,17 +71,22 @@ function readRoomCode(body: MatchmakingPayload | null | undefined): string | nul
   return body.room_code;
 }
 
-export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
+/**
+ * Matchmaking is opt-in only. Never auto-join — only users who tap
+ * "Find a battle" enter the player queue.
+ */
+export function useMatchmaking(autoJoin = false): UseMatchmakingResult {
   const router = useRouter();
   const [status, setStatus] = useState<MatchmakingStatus>("idle");
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pollingRef = useRef<number | null>(null);
-  const joinedRef = useRef(false);
+  const inQueueRef = useRef(false);
   const activeRef = useRef(true);
   const navigatingRef = useRef(false);
   const pollInFlightRef = useRef(false);
   const pollAttemptsRef = useRef(0);
+  const autoJoinedRef = useRef(false);
 
   const stopPolling = useCallback(() => {
     if (pollingRef.current != null) {
@@ -97,6 +102,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
         return;
       }
       navigatingRef.current = true;
+      inQueueRef.current = false;
       stopPolling();
       setRoomCode(code);
       setStatus("matched");
@@ -110,7 +116,8 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
       !activeRef.current ||
       navigatingRef.current ||
       pollInFlightRef.current ||
-      document.hidden
+      document.hidden ||
+      !inQueueRef.current
     ) {
       return;
     }
@@ -120,6 +127,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
 
     if (pollAttemptsRef.current > MAX_POLL_ATTEMPTS) {
       stopPolling();
+      inQueueRef.current = false;
       setStatus("error");
       setError("Matchmaking timed out. Try joining again.");
       pollInFlightRef.current = false;
@@ -132,13 +140,14 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
 
     pollInFlightRef.current = false;
 
-    if (!activeRef.current || navigatingRef.current) {
+    if (!activeRef.current || navigatingRef.current || !inQueueRef.current) {
       return;
     }
 
     if (!result.ok) {
       if (result.response?.status === 401) {
         stopPolling();
+        inQueueRef.current = false;
         setStatus("unauthenticated");
         setError("Sign in to join the lobby");
         return;
@@ -161,8 +170,8 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
       return;
     }
 
-    // No longer waiting — stop hammering the server.
     stopPolling();
+    inQueueRef.current = false;
     setStatus("idle");
   }, [handleMatched, stopPolling]);
 
@@ -181,6 +190,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
 
     setError(null);
     setStatus("searching");
+    inQueueRef.current = true;
 
     const result = await fetchMatchmaking<MatchmakingPayload>(
       "/api/matchmaking/join",
@@ -192,6 +202,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
     }
 
     if (!result.ok) {
+      inQueueRef.current = false;
       if (result.response?.status === 401) {
         setStatus("unauthenticated");
         setError("Sign in to join the lobby");
@@ -211,6 +222,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
     }
 
     if (body.status !== "waiting") {
+      inQueueRef.current = false;
       setStatus("error");
       setError("Unexpected matchmaking response. Try again.");
       return;
@@ -223,7 +235,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
 
   const leave = useCallback(async () => {
     stopPolling();
-    joinedRef.current = false;
+    inQueueRef.current = false;
     navigatingRef.current = false;
     await fetchMatchmaking("/api/matchmaking/leave", { method: "POST" });
     if (activeRef.current) {
@@ -235,22 +247,23 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
 
   useEffect(() => {
     activeRef.current = true;
-    navigatingRef.current = false;
 
-    if (!autoJoin || joinedRef.current) {
-      return () => {
-        activeRef.current = false;
-        stopPolling();
-      };
+    if (autoJoin && !autoJoinedRef.current) {
+      autoJoinedRef.current = true;
+      void join();
     }
-
-    joinedRef.current = true;
-    void join();
 
     return () => {
       activeRef.current = false;
       stopPolling();
-      void fetchMatchmaking("/api/matchmaking/leave", { method: "POST" });
+      // Leaving the lobby cancels the queue — unless we are navigating into a match.
+      if (inQueueRef.current && !navigatingRef.current) {
+        inQueueRef.current = false;
+        void fetchMatchmaking("/api/matchmaking/leave", {
+          method: "POST",
+          keepalive: true,
+        });
+      }
     };
   }, [autoJoin, join, stopPolling]);
 
@@ -259,7 +272,7 @@ export function useMatchmaking(autoJoin = true): UseMatchmakingResult {
       if (document.hidden) {
         return;
       }
-      if (pollingRef.current != null) {
+      if (pollingRef.current != null && inQueueRef.current) {
         void refreshStatus();
       }
     }
