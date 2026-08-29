@@ -12,3 +12,8 @@ export function getRoomRealtimeTopic(roomCode: string): string {
 
 /** Global presence channel — one key per browser tab / signed-in user. */
 export const SITE_ONLINE_TOPIC = "site:online";
+
+/** Room meme-reaction broadcast channel. */
+export function getRoomMemeTopic(roomCode: string): string {
+  return `${getRoomRealtimeTopic(roomCode)}:memes`;
+}

@@ -41,6 +41,27 @@ type UseMatchPresenceResult = {
   playerCount: number;
 };
 
+async function postJson(
+  url: string,
+  body?: unknown,
+  init?: RequestInit,
+): Promise<void> {
+  try {
+    await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      ...init,
+      headers: {
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...init?.headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : init?.body,
+    });
+  } catch {
+    // Ignore abort / navigation / HMR network drops — best-effort sync only.
+  }
+}
+
 /**
  * Tracks how many clients are on the match page via Supabase Presence.
  */
@@ -66,6 +87,7 @@ export function useMatchPresence({
     let cancelled = false;
     const supabase = createClient();
     const topic = `${getRoomRealtimeTopic(roomCode)}:presence`;
+    const syncAbort = new AbortController();
 
     async function subscribe() {
       const {
@@ -99,15 +121,18 @@ export function useMatchPresence({
             window.clearTimeout(closeTimeoutRef.current);
           }
           closeTimeoutRef.current = window.setTimeout(() => {
-            if (closeRequestedRef.current) {
+            if (cancelled || closeRequestedRef.current) {
               return;
             }
             closeRequestedRef.current = true;
-            void fetch(
+            void postJson(
               `/api/matches/${encodeURIComponent(roomCode)}/close-if-empty`,
-              { method: "POST", credentials: "same-origin", keepalive: true },
+              undefined,
+              { keepalive: true },
             ).then(() => {
-              notifyMatchListRefresh();
+              if (!cancelled) {
+                notifyMatchListRefresh();
+              }
             });
           }, 2000);
         }
@@ -116,11 +141,14 @@ export function useMatchPresence({
           window.clearTimeout(syncTimeoutRef.current);
         }
         syncTimeoutRef.current = window.setTimeout(() => {
-          void fetch(`/api/matches/${encodeURIComponent(roomCode)}/viewers`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ count: counts.total }),
-          });
+          if (cancelled) {
+            return;
+          }
+          void postJson(
+            `/api/matches/${encodeURIComponent(roomCode)}/viewers`,
+            { count: counts.total },
+            { signal: syncAbort.signal },
+          );
         }, 2500);
       });
 
@@ -151,13 +179,11 @@ export function useMatchPresence({
         activeChannel.presenceState() as Record<string, PresenceMeta[]>,
       );
 
-      void fetch(`/api/matches/${encodeURIComponent(roomCode)}/viewers`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ count: counts.total }),
-        credentials: "same-origin",
-        keepalive: true,
-      });
+      await postJson(
+        `/api/matches/${encodeURIComponent(roomCode)}/viewers`,
+        { count: counts.total },
+        { keepalive: true },
+      );
     }
 
     void subscribe().then((ch) => {
@@ -166,6 +192,7 @@ export function useMatchPresence({
 
     return () => {
       cancelled = true;
+      syncAbort.abort();
       if (syncTimeoutRef.current != null) {
         window.clearTimeout(syncTimeoutRef.current);
       }

@@ -22,6 +22,8 @@ type PlayerVideoProps = {
   /** Local mic/camera preview — do not play local audio (echo). */
   isLocal?: boolean;
   isMirrored?: boolean;
+  memeGifUrl?: string | null;
+  memeLabel?: string | null;
 };
 
 export function PlayerVideo({
@@ -31,6 +33,8 @@ export function PlayerVideo({
   audioTrack,
   isLocal = false,
   isMirrored = isLocal,
+  memeGifUrl = null,
+  memeLabel = null,
 }: PlayerVideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -75,6 +79,24 @@ export function PlayerVideo({
             {label ?? `Player ${playerSlot}`}
           </p>
           <p className="text-xs text-white/55">Waiting for camera…</p>
+        </div>
+      ) : null}
+
+      {memeGifUrl ? (
+        <div className="pointer-events-none absolute top-3 right-3 z-20 flex w-24 flex-col items-center gap-1 sm:w-28">
+          <div className="overflow-hidden rounded-xl border border-white/25 bg-black/45 shadow-lg backdrop-blur-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={memeGifUrl}
+              alt={memeLabel ?? "Reaction meme"}
+              className="h-24 w-24 object-cover sm:h-28 sm:w-28"
+            />
+          </div>
+          {memeLabel ? (
+            <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
+              {memeLabel}
+            </span>
+          ) : null}
         </div>
       ) : null}
 

@@ -39,6 +39,8 @@ function sendExitKeepalive(roomCode: string): void {
       credentials: "same-origin",
       keepalive: true,
       cache: "no-store",
+    }).catch(() => {
+      navigator.sendBeacon(url, "");
     });
   } catch {
     navigator.sendBeacon(url, "");

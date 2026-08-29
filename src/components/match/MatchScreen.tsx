@@ -18,6 +18,8 @@ import { useFinalizeMatch } from "@/hooks/useFinalizeMatch";
 import { useMatchEndedRealtime } from "@/hooks/useMatchEndedRealtime";
 import { useMatchPresence } from "@/hooks/useMatchPresence";
 import { useMatchTimer } from "@/hooks/useMatchTimer";
+import { useMemeReactionsRealtime } from "@/hooks/useMemeReactionsRealtime";
+import { MemeSearchPanel } from "@/components/match/MemeSearchPanel";
 import { usePlayerExit } from "@/hooks/usePlayerExit";
 import { useVote } from "@/hooks/useVote";
 import { useVoteRealtime } from "@/hooks/useVoteRealtime";
@@ -134,6 +136,11 @@ export function MatchScreen({
     role,
     enabled: !isServerFinished,
     closeWhenNoPlayers: roomStatus === "active",
+  });
+
+  const { activeBySlot, publishReaction } = useMemeReactionsRealtime({
+    roomCode,
+    enabled: !isServerFinished && roomStatus === "active",
   });
 
   const {
@@ -403,6 +410,8 @@ export function MatchScreen({
           audioTrack={
             isLocalPlayer1 ? localAudioTrack : player1Remote?.audioTrack
           }
+          memeGifUrl={activeBySlot[1]?.meme.gifUrl}
+          memeLabel={activeBySlot[1]?.meme.displayName}
         />
         <PlayerVideo
           playerSlot={2}
@@ -414,6 +423,8 @@ export function MatchScreen({
           audioTrack={
             isLocalPlayer2 ? localAudioTrack : player2Remote?.audioTrack
           }
+          memeGifUrl={activeBySlot[2]?.meme.gifUrl}
+          memeLabel={activeBySlot[2]?.meme.displayName}
         />
       </SplitScreen>
 
@@ -449,6 +460,19 @@ export function MatchScreen({
           <p className="text-sm text-muted">
             {isFinalizing ? "Finalizing match…" : voteHelperText}
           </p>
+          <p className="text-xs text-muted">
+            Make a face or gesture (smile, shock, thumbs up, hands up) — a
+            matching meme GIF pops on your screen for a few seconds for
+            everyone watching.
+          </p>
+          {role === "player" && playerSlot && !isMatchFinished ? (
+            <MemeSearchPanel
+              enabled={roomStatus === "active"}
+              onPick={(meme) => {
+                publishReaction(playerSlot, meme);
+              }}
+            />
+          ) : null}
           <p className="text-xs text-muted">
             Share the link above so others can watch this match and vote.
           </p>
