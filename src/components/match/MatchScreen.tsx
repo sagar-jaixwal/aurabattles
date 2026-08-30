@@ -20,6 +20,7 @@ import { useMatchPresence } from "@/hooks/useMatchPresence";
 import { useMatchTimer } from "@/hooks/useMatchTimer";
 import { useMemeReactionsRealtime } from "@/hooks/useMemeReactionsRealtime";
 import { MemeSearchPanel } from "@/components/match/MemeSearchPanel";
+import { SnapFilterPanel } from "@/components/match/SnapFilterPanel";
 import { usePlayerExit } from "@/hooks/usePlayerExit";
 import { useVote } from "@/hooks/useVote";
 import { useVoteRealtime } from "@/hooks/useVoteRealtime";
@@ -113,6 +114,11 @@ export function MatchScreen({
     join,
     publish,
     leaveFast,
+    snapEnabled,
+    snapLenses,
+    activeSnapLensId,
+    snapError,
+    applySnapLens,
   } = useAgora({ roomCode, role, playerSlot });
 
   const { exitMatch } = usePlayerExit({
@@ -404,6 +410,7 @@ export function MatchScreen({
           playerSlot={1}
           label={playerNames[1]}
           isLocal={isLocalPlayer1}
+          isMirrored={isLocalPlayer1 ? !snapEnabled : undefined}
           videoTrack={
             isLocalPlayer1 ? localVideoTrack : player1Remote?.videoTrack
           }
@@ -417,6 +424,7 @@ export function MatchScreen({
           playerSlot={2}
           label={playerNames[2]}
           isLocal={isLocalPlayer2}
+          isMirrored={isLocalPlayer2 ? !snapEnabled : undefined}
           videoTrack={
             isLocalPlayer2 ? localVideoTrack : player2Remote?.videoTrack
           }
@@ -460,18 +468,25 @@ export function MatchScreen({
           <p className="text-sm text-muted">
             {isFinalizing ? "Finalizing match…" : voteHelperText}
           </p>
-          <p className="text-xs text-muted">
-            Make a face or gesture (smile, shock, thumbs up, hands up) — a
-            matching meme GIF pops on your screen for a few seconds for
-            everyone watching.
-          </p>
           {role === "player" && playerSlot && !isMatchFinished ? (
-            <MemeSearchPanel
-              enabled={roomStatus === "active"}
-              onPick={(meme) => {
-                publishReaction(playerSlot, meme);
-              }}
-            />
+            <>
+              <SnapFilterPanel
+                enabled={roomStatus === "active"}
+                snapEnabled={snapEnabled}
+                lenses={snapLenses}
+                activeLensId={activeSnapLensId}
+                error={snapError}
+                onSelect={(lensId) => {
+                  void applySnapLens(lensId);
+                }}
+              />
+              <MemeSearchPanel
+                enabled={roomStatus === "active"}
+                onPick={(meme) => {
+                  publishReaction(playerSlot, meme);
+                }}
+              />
+            </>
           ) : null}
           <p className="text-xs text-muted">
             Share the link above so others can watch this match and vote.

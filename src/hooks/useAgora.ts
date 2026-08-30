@@ -6,11 +6,16 @@ import type {
   IAgoraRTCClient,
   IAgoraRTCRemoteUser,
   ICameraVideoTrack,
+  ILocalAudioTrack,
+  ILocalVideoTrack,
   IMicrophoneAudioTrack,
 } from "agora-rtc-sdk-ng";
 
 import { getAgoraChannel } from "@/lib/agora/channel";
 import { AgoraRTC, createAgoraClient } from "@/lib/agora/client";
+import { isSnapFiltersConfigured } from "@/lib/snap/config";
+import type { SnapLensOption } from "@/lib/snap/config";
+import { SnapCameraPipeline } from "@/lib/snap/SnapCameraPipeline";
 import type {
   AgoraJoinCredentials,
   AgoraConnectionState,
@@ -27,8 +32,11 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
   const channel = useMemo(() => getAgoraChannel(roomCode), [roomCode]);
 
   const clientRef = useRef<IAgoraRTCClient | null>(null);
-  const localVideoTrackRef = useRef<ICameraVideoTrack | null>(null);
+  const localVideoTrackRef = useRef<ICameraVideoTrack | ILocalVideoTrack | null>(
+    null,
+  );
   const localAudioTrackRef = useRef<IMicrophoneAudioTrack | null>(null);
+  const snapPipelineRef = useRef<SnapCameraPipeline | null>(null);
   const joiningRef = useRef(false);
   /** Sync joined flag — React state is too late for join→publish in the same tick. */
   const joinedRef = useRef(false);
@@ -38,14 +46,19 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
     useState<AgoraConnectionState>("idle");
   const [agoraConnectionState, setAgoraConnectionState] =
     useState<ConnectionState | null>(null);
-  const [localVideoTrack, setLocalVideoTrack] =
-    useState<ICameraVideoTrack | null>(null);
+  const [localVideoTrack, setLocalVideoTrack] = useState<
+    ICameraVideoTrack | ILocalVideoTrack | null
+  >(null);
   const [localAudioTrack, setLocalAudioTrack] =
     useState<IMicrophoneAudioTrack | null>(null);
   const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
   const [isJoined, setIsJoined] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [snapLenses, setSnapLenses] = useState<SnapLensOption[]>([]);
+  const [activeSnapLensId, setActiveSnapLensId] = useState<string | null>(null);
+  const [snapEnabled, setSnapEnabled] = useState(false);
+  const [snapError, setSnapError] = useState<string | null>(null);
 
   const syncRemoteUsers = useCallback((client: IAgoraRTCClient) => {
     setRemoteUsers([...client.remoteUsers]);
@@ -110,6 +123,14 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
       setLocalAudioTrack(null);
     }
 
+    if (snapPipelineRef.current) {
+      snapPipelineRef.current.dispose();
+      snapPipelineRef.current = null;
+    }
+    setSnapLenses([]);
+    setActiveSnapLensId(null);
+    setSnapEnabled(false);
+
     publishingRef.current = false;
     setIsPublishing(false);
   }, []);
@@ -170,6 +191,7 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
 
     setAgoraConnectionState(null);
     setError(null);
+    setSnapError(null);
     setConnectionState("idle");
   }, [leaveFast]);
 
@@ -201,15 +223,57 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
         );
       }
 
-      const [microphoneTrack, cameraTrack] =
-        await AgoraRTC.createMicrophoneAndCameraTracks();
-
+      const microphoneTrack = await AgoraRTC.createMicrophoneAudioTrack();
       localAudioTrackRef.current = microphoneTrack;
-      localVideoTrackRef.current = cameraTrack;
       setLocalAudioTrack(microphoneTrack);
-      setLocalVideoTrack(cameraTrack);
 
-      await client.publish([microphoneTrack, cameraTrack]);
+      let videoTrack: ICameraVideoTrack | ILocalVideoTrack;
+
+      if (isSnapFiltersConfigured()) {
+        try {
+          const cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: "user",
+              width: { ideal: 720 },
+              height: { ideal: 1280 },
+            },
+            audio: false,
+          });
+
+          try {
+            const pipeline = new SnapCameraPipeline();
+            const { outputTrack, lenses } = await pipeline.start(cameraStream);
+            snapPipelineRef.current = pipeline;
+            setSnapLenses(lenses);
+            setSnapEnabled(true);
+            setSnapError(null);
+
+            videoTrack = AgoraRTC.createCustomVideoTrack({
+              mediaStreamTrack: outputTrack,
+            });
+          } catch (innerSnapErr) {
+            cameraStream.getTracks().forEach((track) => track.stop());
+            throw innerSnapErr;
+          }
+        } catch (snapErr) {
+          console.warn("[snap] falling back to raw camera", snapErr);
+          setSnapError(
+            snapErr instanceof Error
+              ? snapErr.message
+              : "Snap filters failed to start",
+          );
+          setSnapEnabled(false);
+          videoTrack = await AgoraRTC.createCameraVideoTrack();
+        }
+      } else {
+        videoTrack = await AgoraRTC.createCameraVideoTrack();
+        setSnapEnabled(false);
+      }
+
+      localVideoTrackRef.current = videoTrack;
+      setLocalVideoTrack(videoTrack);
+
+      await client.publish([microphoneTrack, videoTrack]);
       setIsPublishing(true);
       setError(null);
     } catch (err) {
@@ -243,6 +307,27 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
       throw nextError;
     }
   }, [role, stopLocalTracks]);
+
+  const applySnapLens = useCallback(async (lensId: string | null) => {
+    const pipeline = snapPipelineRef.current;
+    if (!pipeline) {
+      return;
+    }
+    try {
+      if (!lensId) {
+        await pipeline.clearLens();
+        setActiveSnapLensId(null);
+        return;
+      }
+      await pipeline.applyLens(lensId);
+      setActiveSnapLensId(lensId);
+      setSnapError(null);
+    } catch (err) {
+      setSnapError(
+        err instanceof Error ? err.message : "Failed to apply Snap lens",
+      );
+    }
+  }, []);
 
   const join = useCallback(
     async (credentials: AgoraJoinCredentials) => {
@@ -347,6 +432,10 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
     isJoined,
     isPublishing,
     error,
+    snapEnabled,
+    snapLenses,
+    activeSnapLensId,
+    snapError,
     join,
     publish,
     leave,
@@ -354,5 +443,6 @@ export function useAgora(options: UseAgoraOptions): UseAgoraResult {
     cleanup,
     muteAudio,
     toggleCamera,
+    applySnapLens,
   };
 }

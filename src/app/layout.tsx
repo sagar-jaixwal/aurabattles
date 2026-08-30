@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 
 import { JsonLd, websiteJsonLd } from "@/components/seo/JsonLd";
 import { MobileShell } from "@/components/layout/MobileShell";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       >
         <JsonLd data={websiteJsonLd()} />
         <MobileShell>{children}</MobileShell>
+        <Analytics />
       </body>
     </html>
   );

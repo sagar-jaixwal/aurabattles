@@ -10,8 +10,10 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.0.1",
+    "@snap/camera-kit": "^1.20.0",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.109.0",
+    "@vercel/analytics": "^2.0.1",
     "agora-rtc-sdk-ng": "^4.24.7",
     "agora-token": "^2.0.5",
     "next": "16.3.3",

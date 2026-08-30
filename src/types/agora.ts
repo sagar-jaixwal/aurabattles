@@ -8,6 +8,8 @@ import type {
   IMicrophoneAudioTrack,
 } from "agora-rtc-sdk-ng";
 
+import type { SnapLensOption } from "@/lib/snap/config";
+
 export type AgoraRole = "player" | "spectator";
 
 export type AgoraPlayerSlot = 1 | 2;
@@ -57,6 +59,11 @@ export type UseAgoraResult = {
   isJoined: boolean;
   isPublishing: boolean;
   error: Error | null;
+  /** Snap Camera Kit pipeline active for this publish. */
+  snapEnabled: boolean;
+  snapLenses: SnapLensOption[];
+  activeSnapLensId: string | null;
+  snapError: string | null;
   join: (credentials: AgoraJoinCredentials) => Promise<void>;
   publish: () => Promise<void>;
   leave: () => Promise<void>;
@@ -65,4 +72,5 @@ export type UseAgoraResult = {
   cleanup: () => Promise<void>;
   muteAudio: (muted?: boolean) => Promise<void>;
   toggleCamera: (enabled?: boolean) => Promise<void>;
+  applySnapLens: (lensId: string | null) => Promise<void>;
 };
